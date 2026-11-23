@@ -51,7 +51,6 @@ public class PlayerMovement : MonoBehaviour
     private float jumpBufferCounter;
     private bool isGrounded;
 
-
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
