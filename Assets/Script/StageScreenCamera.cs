@@ -1,65 +1,74 @@
 using UnityEngine;
 
+// Put outside Assets/Editor, then attach to the existing Main Camera.
+// The camera's position when Play starts is the centre of screen 1.
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Camera))]
 public sealed class StageScreenCamera : MonoBehaviour
 {
     [SerializeField] private Transform target;
-    [Tooltip("0이면 화면 수 제한 없음")]
-    [SerializeField, Min(0)] private int screenCount = 0;
+    [SerializeField, Min(1)] private int screenCount = 3;
+    [Tooltip("World-space margin beyond a boundary before changing screens. Prevents flicker.")]
     [SerializeField, Min(0f)] private float boundaryMargin = 0.05f;
-    [SerializeField, Range(0.03f, 0.35f)] private float smoothTime = 0.10f;
 
-    private float firstCenterY;
+    [SerializeField, Range(0f, 0.9f)] private float peekFraction = 0.5f;
+    [SerializeField, Min(0.01f)] private float peekSeconds = 0.22f;
+    private float peek;
+    private static bool PeekHeld()
+    {
+#if ENABLE_INPUT_SYSTEM
+        var keys = UnityEngine.InputSystem.Keyboard.current;
+        return keys != null && keys.wKey.isPressed;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetKey(KeyCode.W);
+#else
+        return false;
+#endif
+    }
+
+    private Vector3 firstScreenCentre;
     private float screenHeight;
-    private float velocityY;
-    private int screenIndex;
+    private int currentScreen;
+    private bool initialized;
 
     private void Start()
     {
-        Camera cam = GetComponent<Camera>();
-
-        if (target == null)
+        Camera view = GetComponent<Camera>();
+        if (!view.orthographic || target == null)
         {
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null) target = player.transform;
-        }
-
-        if (target == null || !cam.orthographic)
-        {
-            Debug.LogError(
-                "StageScreenCamera: Target에 Player를 넣고 카메라를 Orthographic으로 설정하세요.",
-                this);
+            Debug.LogError("StageScreenCamera: Assign Player to Target and use an Orthographic camera.", this);
             enabled = false;
             return;
         }
-
-        // Play 시작 시 카메라 위치가 첫 화면의 중심이다.
-        firstCenterY = transform.position.y;
-        screenHeight = cam.orthographicSize * 2f;
+        firstScreenCentre = transform.position;
+        screenHeight = view.orthographicSize * 2f;
+        currentScreen = 0;
+        initialized = true;
+        UpdateScreen();
     }
 
     private void LateUpdate()
     {
-        if (target == null) return;
+        if (initialized && target != null) UpdateScreen();
+    }
 
-        float firstBottom = firstCenterY - screenHeight * 0.5f;
-        float playerHeight = target.position.y - firstBottom;
+    private void UpdateScreen()
+    {
+        int count = Mathf.Max(1, screenCount);
+        currentScreen = Mathf.Clamp(currentScreen, 0, count - 1);
+        float bottom = firstScreenCentre.y - screenHeight * 0.5f;
         float margin = Mathf.Clamp(boundaryMargin, 0f, screenHeight * 0.1f);
-
-        // 이동 중인 카메라가 아니라 고정된 맵 경계를 기준으로 판단한다.
-        if (playerHeight > (screenIndex + 1) * screenHeight + margin)
-            screenIndex = Mathf.FloorToInt((playerHeight - margin) / screenHeight);
-        else if (playerHeight < screenIndex * screenHeight - margin)
-            screenIndex = Mathf.FloorToInt((playerHeight + margin) / screenHeight);
-
-        screenIndex = Mathf.Max(0, screenIndex);
-        if (screenCount > 0)
-            screenIndex = Mathf.Min(screenIndex, screenCount - 1);
-
-        Vector3 position = transform.position;
-        float goalY = firstCenterY + screenIndex * screenHeight;
-        position.y = Mathf.SmoothDamp(position.y, goalY, ref velocityY, smoothTime);
-        transform.position = position;
+        // Multiple-screen jumps and falls are handled in the same frame.
+        while (currentScreen < count - 1 &&
+               target.position.y > bottom + (currentScreen + 1) * screenHeight + margin)
+            currentScreen++;
+        while (currentScreen > 0 &&
+               target.position.y < bottom + currentScreen * screenHeight - margin)
+            currentScreen--;
+        float maxPeek = screenHeight * Mathf.Clamp01(peekFraction);
+        float desired = Application.isFocused && PeekHeld() ? maxPeek : 0f;
+        peek = Mathf.MoveTowards(peek, desired, maxPeek * Time.deltaTime / Mathf.Max(0.01f, peekSeconds));
+        if (currentScreen == count - 1) peek = 0f;
+        transform.position = firstScreenCentre + Vector3.up * (currentScreen * screenHeight + peek);
     }
 }

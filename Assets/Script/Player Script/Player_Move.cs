@@ -25,11 +25,6 @@ public class PlayerMovement : MonoBehaviour
     [Header("Jump Buffer")]
     [SerializeField] private float jumpBufferTime = 0.12f;
 
-    private bool slipLocked, wasSliding;
-    private float slideSpeed;
-    private float incomingX;
-    private float incomingY;
-    private readonly System.Collections.Generic.List<ContactPoint2D> contacts = new System.Collections.Generic.List<ContactPoint2D>(8);
     private Rigidbody2D rb;
     private SpriteRenderer sprite;
     private Animator anim;
@@ -51,8 +46,8 @@ public class PlayerMovement : MonoBehaviour
     private float jumpAngle;
 
     private bool jumpRequested;
-
-
+    private bool hasLeftGround;
+    private bool jumpLaunched;
     private float jumpBufferCounter;
     private bool isGrounded;
 
@@ -76,7 +71,6 @@ public class PlayerMovement : MonoBehaviour
         if (Keyboard.current == null)
             return;
 
-        if (slipLocked) { moveInput = 0f; jumpBufferCounter = 0f; UpdateAnimation(); return; }
         HandleInput();
         HandleJumpBuffer();
 
@@ -188,7 +182,8 @@ public class PlayerMovement : MonoBehaviour
             );
         }
 
-        if (Keyboard.current.spaceKey.wasReleasedThisFrame)
+        if (Keyboard.current.spaceKey.wasReleasedThisFrame ||
+            chargeTime >= maxChargeTime)
         {
             RequestJump();
         }
@@ -217,9 +212,6 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
-        incomingX = rb.linearVelocity.x;
-        incomingY = rb.linearVelocity.y;
-        if (HandleSlip()) { incomingX = rb.linearVelocity.x; incomingY = rb.linearVelocity.y; return; }
         UpdateGroundState();
 
         if (jumpRequested)
@@ -243,61 +235,19 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    // 45 degrees inclusive; contacts within five degrees of vertical are walls.
-    const float SteepY = 0.7071078f, WallY = 0.08716f;
-
-    bool HandleSlip()
-    {
-        rb.GetContacts(contacts);
-        // Hysteresis: start at 45 degrees, continue until within two degrees of level.
-        float flatY = Mathf.Cos(2f * Mathf.Deg2Rad);
-        bool supported = false, steep = false;
-        Vector2 n = Vector2.zero;
-        foreach (var c in contacts)
-        {
-            if ((groundLayer.value & (1 << c.collider.gameObject.layer)) == 0) continue;
-            var normal = c.normal;
-            if (IsWalkableContact(c) && (!slipLocked || normal.y >= flatY)) supported = true;
-            else if (normal.y > WallY && (slipLocked ? normal.y < flatY : normal.y <= SteepY) && (!steep || normal.y > n.y))
-            { n = normal; steep = true; }
-        }
-        if (supported)
-        {
-            wasSliding = false;
-            if (slipLocked) { slipLocked = false; Land(); }
-            return false;
-        }
-        if (steep)
-        {
-            Vector2 down = new Vector2(n.y, -n.x) * Mathf.Sign(n.x);
-            if (!wasSliding) slideSpeed = Mathf.Max(0f, Vector2.Dot(rb.linearVelocity, down));
-            float accel = Mathf.Max(0f, Vector2.Dot(Physics2D.gravity * rb.gravityScale, down));
-            // Enforce downhill motion even on high-friction block materials.
-            slideSpeed = Mathf.Min(slideSpeed + accel * Time.fixedDeltaTime, 25f);
-            rb.linearVelocity = down * slideSpeed;
-            slipLocked = true;
-        }
-        wasSliding = steep;
-        if (!slipLocked) return false;
-        currentState = PlayerState.Airborne;
-        isGrounded = jumpRequested = false;
-        chargeTime = jumpBufferCounter = moveInput = 0f;
-        return true;
-    }
-
-    bool IsWalkableContact(ContactPoint2D c)
-    {
-        return (groundLayer.value & (1 << c.collider.gameObject.layer)) != 0
-            && c.normal.y > SteepY
-            && Vector2.Dot(rb.linearVelocity, c.normal) <= 0.1f;
-    }
-
     bool CheckGround()
     {
-        rb.GetContacts(contacts);
-        foreach (var c in contacts)
-            if (IsWalkableContact(c)) return true;
-        return false;
+        if (groundCheck == null)
+            return false;
+
+        Collider2D hit = Physics2D.OverlapBox(
+            groundCheck.position,
+            groundCheckSize,
+            0f,
+            groundLayer
+        );
+
+        return hit != null;
     }
 
     void UpdateGroundState()
@@ -306,7 +256,27 @@ public class PlayerMovement : MonoBehaviour
 
         if (currentState == PlayerState.Airborne)
         {
-            if (groundDetected) Land();
+            if (jumpLaunched)
+            {
+
+                if (!groundDetected)
+                {
+                    hasLeftGround = true;
+                }
+
+                if (hasLeftGround &&
+                    groundDetected &&
+                    rb.linearVelocity.y <= 0f)
+                {
+                    Land();
+                }
+            }
+
+            else if (groundDetected &&
+                     rb.linearVelocity.y <= 0f)
+            {
+                Land();
+            }
         }
         else
         {
@@ -326,7 +296,8 @@ public class PlayerMovement : MonoBehaviour
     {
         currentState = PlayerState.Grounded;
 
-
+        jumpLaunched = false;
+        hasLeftGround = false;
 
         chargeTime = 0f;
         jumpRequested = false;
@@ -368,45 +339,13 @@ public class PlayerMovement : MonoBehaviour
 
         currentState = PlayerState.Airborne;
 
-        incomingX = rb.linearVelocity.x;
-        incomingY = rb.linearVelocity.y;
-
+        jumpLaunched = true;
+        hasLeftGround = false;
         isGrounded = false;
 
         jumpRequested = false;
         jumpBufferCounter = 0f;
         chargeTime = 0f;
-    }
-
-    void OnCollisionEnter2D(Collision2D collision) => BounceOffSide(collision);
-    void OnCollisionStay2D(Collision2D collision) => BounceOffSide(collision);
-
-    void BounceOffSide(Collision2D collision)
-    {
-        if (currentState != PlayerState.Airborne || Mathf.Abs(incomingX) < 0.01f) return;
-        for (Transform t = collision.collider.transform; t != null; t = t.parent)
-            if (t.GetComponent("NoWallBounce2D") != null) return;
-        for (int i = 0; i < collision.contactCount; i++)
-        {
-            var normal = collision.GetContact(i).normal;
-            if (Mathf.Abs(normal.y) > WallY || incomingX * normal.x >= 0f) continue;
-            var v = rb.linearVelocity;
-            // Reconstruct free-flight velocity: the wall solver can erase X and apply friction to Y.
-            float dt = Time.fixedDeltaTime;
-            float damping = 1f / (1f + rb.linearDamping * dt);
-            Vector2 flight = (new Vector2(incomingX, incomingY)
-                + Physics2D.gravity * (rb.gravityScale * dt)) * damping;
-            v.x = -flight.x;
-            bool sideOnly = true;
-            rb.GetContacts(contacts);
-            foreach (var c in contacts)
-                if (Mathf.Abs(c.normal.y) > WallY) { sideOnly = false; break; }
-            if (sideOnly) v.y = flight.y; // Keep the solver's Y at floor/ceiling corners.
-            rb.linearVelocity = v;
-            sprite.flipX = v.x < 0f;
-            incomingX = 0f;
-            break;
-        }
     }
 
     void UpdateAnimation()
