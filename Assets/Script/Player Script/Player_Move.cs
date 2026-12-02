@@ -64,6 +64,12 @@ public class PlayerMovement : MonoBehaviour
     private bool jumpRequested;
     private bool hasLeftGround;
     private bool jumpLaunched;
+    [SerializeField, Min(0f)] private float iceJumpBufferTime = 0.16f;
+    [SerializeField, Min(0f)] private float iceEdgeGraceTime = 0.10f;
+    private double icePressUntil = double.NegativeInfinity;
+    private double iceEdgeUntil = double.NegativeInfinity;
+    private float bufferedDirection;
+    [SerializeField, Min(0f)] private float iceJumpMaxSpeed = 0.12f;
     private float jumpBufferCounter;
     private bool isGrounded;
 
@@ -92,6 +98,8 @@ public class PlayerMovement : MonoBehaviour
             UpdateAnimation();
             return;
         }
+        if (jumpRequested)
+            return;
         HandleInput();
         HandleJumpBuffer();
 
@@ -150,6 +158,11 @@ public class PlayerMovement : MonoBehaviour
         if (Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             jumpBufferCounter = jumpBufferTime;
+            double now = Time.timeAsDouble;
+            bool fastOnIce = isGrounded && (supportIce || now <= iceEdgeUntil)
+                && IceJumpSpeed() > 2f * iceJumpMaxSpeed;
+            icePressUntil = fastOnIce ? double.NegativeInfinity : now + iceJumpBufferTime;
+            bufferedDirection = moveInput;
         }
 
         if (Keyboard.current.spaceKey.wasReleasedThisFrame &&
@@ -164,8 +177,29 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
+    float IceJumpSpeed()
+    {
+        float carry = supportIce ? (coasting ? iceSpeed : previousStepX) : rb.linearVelocity.x;
+        return Mathf.Max(Mathf.Abs(carry), Mathf.Abs(rb.linearVelocity.x));
+    }
+
     void HandleGrounded()
     {
+        if (supportIce || iceEdgeUntil > double.NegativeInfinity)
+        {
+            // Ice uses its own one-shot buffer; never fall through to the ground buffer.
+            if (Time.timeAsDouble > icePressUntil || jumpRequested)
+                return;
+            if (IceJumpSpeed() > iceJumpMaxSpeed)
+                return;
+            StartCharging();
+            if (!Keyboard.current.spaceKey.isPressed)
+            {
+                jumpDirection = bufferedDirection;
+                RequestJump();
+            }
+            return;
+        }
         if (jumpBufferCounter > 0f &&
             Keyboard.current.spaceKey.isPressed &&
             !jumpRequested)
@@ -176,6 +210,7 @@ public class PlayerMovement : MonoBehaviour
 
     void StartCharging()
     {
+        icePressUntil = double.NegativeInfinity;
         currentState = PlayerState.Charging;
 
         chargeTime = 0f;
@@ -237,14 +272,33 @@ public class PlayerMovement : MonoBehaviour
         if (!grounded && slopeNormal != Vector2.zero)
         {
             coasting = false;
+            icePressUntil = iceEdgeUntil = double.NegativeInfinity;
             SlideDown(slopeNormal);
             previousStepX = rb.linearVelocity.x;
             return;
         }
         sliding = false;
-        UpdateGroundState(grounded);
+        if (grounded)
+            iceEdgeUntil = supportIce ? Time.fixedTimeAsDouble + iceEdgeGraceTime : double.NegativeInfinity;
+
+        bool iceGrace = !grounded && isGrounded && Time.fixedTimeAsDouble <= iceEdgeUntil;
+        UpdateGroundState(grounded || iceGrace);
         if (!grounded || currentState == PlayerState.Airborne)
             coasting = false;
+
+        if ((supportIce || iceGrace) && isGrounded)
+        {
+            float speed = IceJumpSpeed();
+            if (speed > 2f * iceJumpMaxSpeed)
+                icePressUntil = double.NegativeInfinity;
+            if (speed > iceJumpMaxSpeed && currentState == PlayerState.Charging)
+            {
+                currentState = PlayerState.Grounded;
+                jumpRequested = false;
+                chargeTime = 0f;
+                jumpBufferCounter = 0f;
+            }
+        }
 
         if (jumpRequested)
         {
@@ -254,6 +308,12 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
+        if (iceGrace)
+        {
+            // Keep real airborne velocity while accepting a late ice-edge input.
+            previousStepX = rb.linearVelocity.x;
+            return;
+        }
         if (supportIce && isGrounded)
         {
             MoveOnIce();
@@ -432,6 +492,9 @@ public class PlayerMovement : MonoBehaviour
         float carryX = 0f;
         if (supportIce && isGrounded)
             carryX = coasting ? iceSpeed : previousStepX;
+        else if (isGrounded && Time.fixedTimeAsDouble <= iceEdgeUntil)
+            carryX = rb.linearVelocity.x;
+        icePressUntil = iceEdgeUntil = double.NegativeInfinity;
         rb.linearVelocity = new Vector2(carryX, 0f);
 
         float angleRad = jumpAngle * Mathf.Deg2Rad;
