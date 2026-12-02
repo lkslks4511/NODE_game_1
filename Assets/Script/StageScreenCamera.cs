@@ -7,7 +7,6 @@ using UnityEngine;
 public sealed class StageScreenCamera : MonoBehaviour
 {
     [SerializeField] private Transform target;
-    [SerializeField, Min(1)] private int screenCount = 3;
     [Tooltip("World-space margin beyond a boundary before changing screens. Prevents flicker.")]
     [SerializeField, Min(0f)] private float boundaryMargin = 0.05f;
 
@@ -54,13 +53,10 @@ public sealed class StageScreenCamera : MonoBehaviour
 
     private void UpdateScreen()
     {
-        int count = Mathf.Max(1, screenCount);
-        currentScreen = Mathf.Clamp(currentScreen, 0, count - 1);
         float bottom = firstScreenCentre.y - screenHeight * 0.5f;
         float margin = Mathf.Clamp(boundaryMargin, 0f, screenHeight * 0.1f);
         // Multiple-screen jumps and falls are handled in the same frame.
-        while (currentScreen < count - 1 &&
-               target.position.y > bottom + (currentScreen + 1) * screenHeight + margin)
+        while (target.position.y > bottom + (currentScreen + 1) * screenHeight + margin)
             currentScreen++;
         while (currentScreen > 0 &&
                target.position.y < bottom + currentScreen * screenHeight - margin)
@@ -68,7 +64,6 @@ public sealed class StageScreenCamera : MonoBehaviour
         float maxPeek = screenHeight * Mathf.Clamp01(peekFraction);
         float desired = Application.isFocused && PeekHeld() ? maxPeek : 0f;
         peek = Mathf.MoveTowards(peek, desired, maxPeek * Time.deltaTime / Mathf.Max(0.01f, peekSeconds));
-        if (currentScreen == count - 1) peek = 0f;
         transform.position = firstScreenCentre + Vector3.up * (currentScreen * screenHeight + peek);
     }
 }

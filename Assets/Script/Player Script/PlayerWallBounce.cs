@@ -10,11 +10,11 @@ public class PlayerWallBounce : MonoBehaviour
     [SerializeField] private float minImpactSpeed = 0.5f;
     [SerializeField] private float maxBounceSpeed = 15f;
 
-    // ÀÛÀ»¼ö·Ï ´õ ¿Ï¸¸ÇÑ °æ»çµµ º®À¸·Î Ãë±Ş
+    // ì‘ì„ìˆ˜ë¡ ë” ì™„ë§Œí•œ ê²½ì‚¬ë„ ë²½ìœ¼ë¡œ ì·¨ê¸‰
     [SerializeField, Range(0f, 1f)]
     private float minWallNormalX = 0.65f;
 
-    // ¿¬¼Ó ¹İµ¿ ¹æÁö
+    // ì—°ì† ë°˜ë™ ë°©ì§€
     [SerializeField] private float bounceCooldown = 0.08f;
 
     [Header("Ground Detection")]
@@ -26,7 +26,7 @@ public class PlayerWallBounce : MonoBehaviour
 
     private Rigidbody2D rb;
 
-    // ¹°¸® Ãæµ¹ Á÷Àü¿¡ »ç¿ëÇÏ´ø ¼Óµµ
+    // ë¬¼ë¦¬ ì¶©ëŒ ì§ì „ì— ì‚¬ìš©í•˜ë˜ ì†ë„
     private Vector2 velocityBeforeCollision;
 
     private float lastBounceTime = -100f;
@@ -38,17 +38,17 @@ public class PlayerWallBounce : MonoBehaviour
 
     void FixedUpdate()
     {
-        // PlayerMovementÀÇ ¹°¸® Ã³¸® ÀÌÈÄ ¼Óµµ¸¦ ±â·Ï
+        // PlayerMovementì˜ ë¬¼ë¦¬ ì²˜ë¦¬ ì´í›„ ì†ë„ë¥¼ ê¸°ë¡
         velocityBeforeCollision = rb.linearVelocity;
     }
 
-    // ÃÖÃÊ Ãæµ¹
+    // ìµœì´ˆ ì¶©ëŒ
     void OnCollisionEnter2D(Collision2D collision)
     {
         TryWallBounce(collision);
     }
 
-    // ÀÌ¹Ì º®¿¡ Á¢ÃËÇÑ »óÅÂ¿¡¼­ Á¡ÇÁÇÏ´Â »óÈ²µµ °Ë»ç
+    // ì´ë¯¸ ë²½ì— ì ‘ì´‰í•œ ìƒíƒœì—ì„œ ì í”„í•˜ëŠ” ìƒí™©ë„ ê²€ì‚¬
     void OnCollisionStay2D(Collision2D collision)
     {
         TryWallBounce(collision);
@@ -56,19 +56,19 @@ public class PlayerWallBounce : MonoBehaviour
 
     void TryWallBounce(Collision2D collision)
     {
-        // ¹İµ¿ ÄğÅ¸ÀÓ °Ë»ç
+        // ë°˜ë™ ì¿¨íƒ€ì„ ê²€ì‚¬
         if (Time.fixedTime - lastBounceTime < bounceCooldown)
             return;
 
-        // Æ¯¼ö ¿ÀºêÁ§Æ®´Â ±âº» ¹İµ¿¿¡¼­ Á¦¿Ü
+        // íŠ¹ìˆ˜ ì˜¤ë¸Œì íŠ¸ëŠ” ê¸°ë³¸ ë°˜ë™ì—ì„œ ì œì™¸
         if (collision.collider.GetComponentInParent<NoWallBounce2D>() != null)
             return;
 
-        // ¹Ù´Ú¿¡ ¼­ ÀÖ´Â »óÅÂ¿¡¼­´Â º® ¹İµ¿ ±İÁö
+        // ë°”ë‹¥ì— ì„œ ìˆëŠ” ìƒíƒœì—ì„œëŠ” ë²½ ë°˜ë™ ê¸ˆì§€
         if (IsStandingOnGround())
             return;
 
-        // Ãæµ¹ Àü ¼öÆò ¼Óµµ
+        // ì¶©ëŒ ì „ ìˆ˜í‰ ì†ë„
         float horizontalSpeed =
             Mathf.Abs(velocityBeforeCollision.x);
 
@@ -80,15 +80,15 @@ public class PlayerWallBounce : MonoBehaviour
             ContactPoint2D contact = collision.GetContact(i);
             Vector2 normal = contact.normal;
 
-            // ÆòÆòÇÏ°Å³ª Áö³ªÄ¡°Ô ¿Ï¸¸ÇÑ ÁöÇü Á¦¿Ü
+            // í‰í‰í•˜ê±°ë‚˜ ì§€ë‚˜ì¹˜ê²Œ ì™„ë§Œí•œ ì§€í˜• ì œì™¸
             if (Mathf.Abs(normal.x) < minWallNormalX)
                 continue;
 
-            // ÃµÀå ¹æÇâ Ç¥¸é Á¦¿Ü
-            if (normal.y < -0.05f)
+            // ì²œì¥ ë°©í–¥ í‘œë©´ ì œì™¸
+            if (normal.y < -0.05f || normal.y > PlayerMovement.WallNormalY)
                 continue;
 
-            // ½ÇÁ¦·Î º®À» ÇâÇØ ÀÌµ¿ÇÏ°í ÀÖ´ÂÁö °Ë»ç
+            // ì‹¤ì œë¡œ ë²½ì„ í–¥í•´ ì´ë™í•˜ê³  ìˆëŠ”ì§€ ê²€ì‚¬
             float approachSpeed =
                 -Vector2.Dot(
                     velocityBeforeCollision,
@@ -98,21 +98,21 @@ public class PlayerWallBounce : MonoBehaviour
             if (approachSpeed <= 0f)
                 continue;
 
-            // º®À¸·Î ÇâÇÏ´Â ¼öÆò ¼ÓµµÀÎÁö È®ÀÎ
+            // ë²½ìœ¼ë¡œ í–¥í•˜ëŠ” ìˆ˜í‰ ì†ë„ì¸ì§€ í™•ì¸
             if (velocityBeforeCollision.x * normal.x >= 0f)
                 continue;
 
-            // Á¢±Ù ¼Óµµ¿¡ ºñ·ÊÇÑ ¹İ¹ß ¼Ó·Â
+            // ì ‘ê·¼ ì†ë„ì— ë¹„ë¡€í•œ ë°˜ë°œ ì†ë ¥
             float bounceSpeed = Mathf.Clamp(
                 approachSpeed * bounceMultiplier,
                 0f,
                 maxBounceSpeed
             );
 
-            // º®ÀÇ ¹İ´ëÂÊ ¹æÇâ
+            // ë²½ì˜ ë°˜ëŒ€ìª½ ë°©í–¥
             float bounceDirection = Mathf.Sign(normal.x);
 
-            // Y ¼Óµµ À¯Áö, X ¼Óµµ¸¸ ¹İ¹ß
+            // Y ì†ë„ ìœ ì§€, X ì†ë„ë§Œ ë°˜ë°œ
             rb.linearVelocity = new Vector2(
                 bounceDirection * bounceSpeed,
                 velocityBeforeCollision.y
@@ -130,7 +130,7 @@ public class PlayerWallBounce : MonoBehaviour
         }
     }
 
-    // ¹ß¹Ø¿¡ ½ÇÁ¦·Î ¼­ ÀÖÀ» ¼ö ÀÖ´Â Áö¸éÀÌ ÀÖ´ÂÁö °Ë»ç
+    // ë°œë°‘ì— ì‹¤ì œë¡œ ì„œ ìˆì„ ìˆ˜ ìˆëŠ” ì§€ë©´ì´ ìˆëŠ”ì§€ ê²€ì‚¬
     bool IsStandingOnGround()
     {
         if (groundCheck == null)
@@ -146,7 +146,7 @@ public class PlayerWallBounce : MonoBehaviour
         if (hit.collider == null)
             return false;
 
-        // º®À» ¹Ù´ÚÀ¸·Î Àß¸ø ÆÇ´ÜÇÏÁö ¾Êµµ·Ï ¹ı¼± °Ë»ç
+        // ë²½ì„ ë°”ë‹¥ìœ¼ë¡œ ì˜ëª» íŒë‹¨í•˜ì§€ ì•Šë„ë¡ ë²•ì„  ê²€ì‚¬
         if (hit.normal.y < minGroundNormalY)
             return false;
 

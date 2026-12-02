@@ -25,6 +25,19 @@ public class PlayerMovement : MonoBehaviour
     [Header("Jump Buffer")]
     [SerializeField] private float jumpBufferTime = 0.12f;
 
+    private readonly System.Collections.Generic.List<ContactPoint2D> contacts =
+        new System.Collections.Generic.List<ContactPoint2D>(8);
+    // Ignore tiny normal deviations on flat seams (about two degrees).
+    private const float FlatNormalY = 0.999391f;
+    private IcePlatform supportIce;
+    private bool coasting;
+    private float iceSpeed;
+    private float previousStepX;
+    internal const float WallNormalY = 0.087156f;
+    private float slideSpeed;
+    private Vector2 lastDownhill;
+    private bool sliding;
+
     private Rigidbody2D rb;
     private SpriteRenderer sprite;
     private Animator anim;
@@ -71,6 +84,11 @@ public class PlayerMovement : MonoBehaviour
         if (Keyboard.current == null)
             return;
 
+        if (sliding)
+        {
+            UpdateAnimation();
+            return;
+        }
         HandleInput();
         HandleJumpBuffer();
 
@@ -212,14 +230,34 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
-        UpdateGroundState();
+        bool grounded = ReadSupport(out Vector2 slopeNormal);
+        if (!grounded && slopeNormal != Vector2.zero)
+        {
+            coasting = false;
+            SlideDown(slopeNormal);
+            previousStepX = rb.linearVelocity.x;
+            return;
+        }
+        sliding = false;
+        UpdateGroundState(grounded);
+        if (!grounded || currentState == PlayerState.Airborne)
+            coasting = false;
 
         if (jumpRequested)
         {
             ExecuteJump();
+            coasting = false;
+            previousStepX = rb.linearVelocity.x;
             return;
         }
 
+        if (supportIce && isGrounded)
+        {
+            MoveOnIce();
+            previousStepX = rb.linearVelocity.x;
+            return;
+        }
+        coasting = false;
         switch (currentState)
         {
             case PlayerState.Grounded:
@@ -233,26 +271,77 @@ public class PlayerMovement : MonoBehaviour
             case PlayerState.Airborne:
                 break;
         }
+        previousStepX = rb.linearVelocity.x;
     }
 
-    bool CheckGround()
+    void MoveOnIce()
     {
-        if (groundCheck == null)
-            return false;
-
-        Collider2D hit = Physics2D.OverlapBox(
-            groundCheck.position,
-            groundCheckSize,
-            0f,
-            groundLayer
-        );
-
-        return hit != null;
+        if (!coasting)
+            iceSpeed = previousStepX;
+        coasting = true;
+        bool charging = currentState == PlayerState.Charging;
+        float target = charging ? 0f : moveInput * moveSpeed;
+        float rate = charging ? supportIce.chargeDeceleration :
+            (moveInput == 0f ? supportIce.coastDeceleration : supportIce.steerAcceleration);
+        iceSpeed = Mathf.MoveTowards(iceSpeed, target, rate * Time.fixedDeltaTime);
+        foreach (ContactPoint2D contact in contacts)
+        {
+            if (Mathf.Abs(contact.normal.y) <= WallNormalY && iceSpeed * contact.normal.x < 0f)
+                iceSpeed = 0f;
+        }
+        rb.linearVelocity = new Vector2(iceSpeed, rb.linearVelocity.y);
     }
 
-    void UpdateGroundState()
+    bool CheckGround() => ReadSupport(out _);
+
+    bool ReadSupport(out Vector2 slopeNormal)
     {
-        bool groundDetected = CheckGround();
+        slopeNormal = Vector2.zero;
+        supportIce = null;
+        bool flat = false;
+        rb.GetContacts(contacts);
+        foreach (ContactPoint2D contact in contacts)
+        {
+            if ((groundLayer.value & (1 << contact.collider.gameObject.layer)) == 0)
+                continue;
+
+            Vector2 normal = contact.normal;
+            if (Vector2.Dot(rb.linearVelocity, normal) > 0.1f)
+                continue;
+
+            if (normal.y >= FlatNormalY)
+            {
+                flat = true;
+                var ice = contact.collider.GetComponentInParent<IcePlatform>();
+                if (ice && ice.isActiveAndEnabled)
+                    supportIce = ice;
+                continue;
+            }
+
+            if (normal.y > WallNormalY && normal.y > slopeNormal.y)
+                slopeNormal = normal;
+        }
+        return flat;
+    }
+
+    void SlideDown(Vector2 normal)
+    {
+        Vector2 downhill = new Vector2(normal.y, -normal.x) * Mathf.Sign(normal.x);
+        if (!sliding || Vector2.Dot(lastDownhill, downhill) <= 0f)
+            slideSpeed = Mathf.Max(0f, Vector2.Dot(rb.linearVelocity, downhill));
+
+        float acceleration = Vector2.Dot(Physics2D.gravity * rb.gravityScale, downhill);
+        slideSpeed = Mathf.Clamp(slideSpeed + acceleration * Time.fixedDeltaTime, 0f, 25f);
+        rb.linearVelocity = downhill * slideSpeed;
+        lastDownhill = downhill;
+        sliding = true;
+        isGrounded = jumpRequested = jumpLaunched = false;
+        currentState = PlayerState.Airborne;
+        moveInput = chargeTime = jumpBufferCounter = 0f;
+    }
+
+    void UpdateGroundState(bool groundDetected)
+    {
 
         if (currentState == PlayerState.Airborne)
         {
