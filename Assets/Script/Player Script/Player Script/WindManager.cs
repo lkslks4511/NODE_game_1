@@ -15,7 +15,9 @@ public class WindManager : MonoBehaviour
         Right
     }
     [Header("Wind Angle")]
-    [SerializeField] private float windAngle = 45f;
+    [SerializeField] private float windAngle = 0f;
+    public float WindAngle => windAngle;
+    public WindMode WindModeType => windMode;
 
     [Header("Wind Mode")]
     [SerializeField] private WindMode windMode = WindMode.Alternating;
@@ -24,11 +26,11 @@ public class WindManager : MonoBehaviour
         WindDirectionMode.Left;
 
     [Header("Wind Settings")]
-    [SerializeField] private float windStrength = 2f;
+    [SerializeField] private float windStrength = 20f;
 
     [Header("Wind Duration")]
-    [SerializeField] private float windDuration = 3f;
-    [SerializeField] private float calmDuration = 1f;
+    [SerializeField] private float windDuration = 5f;
+    [SerializeField] private float calmDuration = 2f;
 
     [Header("Boundary")]
     [SerializeField] private WindBoundary windBoundary;
