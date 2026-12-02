@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Put outside Assets/Editor, then attach to the existing Main Camera.
-// The camera's position when Play starts is the centre of screen 1.
+// The first screen centre anchors all vertical screen transitions.
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Camera))]
 public sealed class StageScreenCamera : MonoBehaviour
@@ -25,6 +25,7 @@ public sealed class StageScreenCamera : MonoBehaviour
 #endif
     }
 
+    [SerializeField] private float firstScreenCentreY = -5f;
     private Vector3 firstScreenCentre;
     private float screenHeight;
     private int currentScreen;
@@ -40,6 +41,7 @@ public sealed class StageScreenCamera : MonoBehaviour
             return;
         }
         firstScreenCentre = transform.position;
+        firstScreenCentre.y = firstScreenCentreY;
         screenHeight = view.orthographicSize * 2f;
         currentScreen = 0;
         initialized = true;

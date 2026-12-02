@@ -42,9 +42,37 @@ public class PlayerMovement : MonoBehaviour
     private bool sliding;
 
     private Rigidbody2D rb;
-    private SpriteRenderer sprite;
-    private Animator anim;
+    [SerializeField, Range(0.05f, 1f)]
+    private float underwaterGravityMultiplier = 0.5f;
 
+    private int waterContactCount;
+    private float gravityBeforeWater;
+
+    public void SetUnderwater(bool underwater)
+    {
+        if (underwater)
+        {
+            waterContactCount++;
+
+            if (waterContactCount == 1)
+            {
+                gravityBeforeWater = rb.gravityScale;
+                rb.gravityScale = gravityBeforeWater * underwaterGravityMultiplier;
+            }
+
+            return;
+        }
+
+        if (waterContactCount == 0)
+            return;
+
+        waterContactCount--;
+
+        if (waterContactCount == 0)
+            rb.gravityScale = gravityBeforeWater;
+    }
+
+    private SpriteRenderer sprite;
     private enum PlayerState
     {
         Grounded,
@@ -77,7 +105,6 @@ public class PlayerMovement : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         sprite = GetComponent<SpriteRenderer>();
-        anim = GetComponent<Animator>();
     }
 
     void Start()
@@ -95,7 +122,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (sliding)
         {
-            UpdateAnimation();
+
             return;
         }
         if (jumpRequested)
@@ -117,7 +144,6 @@ public class PlayerMovement : MonoBehaviour
                 break;
         }
 
-        UpdateAnimation();
     }
 
     void HandleInput()
@@ -518,15 +544,6 @@ public class PlayerMovement : MonoBehaviour
         jumpRequested = false;
         jumpBufferCounter = 0f;
         chargeTime = 0f;
-    }
-
-    void UpdateAnimation()
-    {
-        bool isRunning =
-            currentState == PlayerState.Grounded &&
-            moveInput != 0f;
-
-        anim.SetBool("Run_bool", isRunning);
     }
 
     void OnDrawGizmos()
