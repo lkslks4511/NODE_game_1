@@ -215,9 +215,9 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 100
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -6447722072507503168, guid: 10f3cacccb0c4c547be76836eba20664, type: 3}
+  m_Sprite: {fileID: 5368617452652605338, guid: 49d2206a0095de9479ed6dc2512e9b5a, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -236,7 +236,7 @@ Transform:
   m_GameObject: {fileID: 10310563}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5.6, y: 30, z: 0}
+  m_LocalPosition: {x: 4.71, y: 33.79, z: 0}
   m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -268,6 +268,18 @@ MonoBehaviour:
   minJumpAngle: 35
   maxJumpAngle: 72
   jumpBufferTime: 0.12
+  windManagers:
+  - {fileID: 812224831}
+  - {fileID: 1094006607}
+  - {fileID: 1764976593}
+  - {fileID: 1827912648}
+  - {fileID: 183782234}
+  - {fileID: 135738550}
+  - {fileID: 1655360450}
+  groundWindMultiplier: 0.05
+  airWindMultiplier: 5
+  airWindGrowth: 2
+  maxAirWindMultiplier: 15
   underwaterGravityMultiplier: 0.5
   iceJumpBufferTime: 0.16
   iceEdgeGraceTime: 0.1
@@ -306,7 +318,7 @@ CapsuleCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: -0.03151039, y: 0.007839451}
+  m_Offset: {x: -0.03151039, y: -0.3}
   m_Size: {x: 0.69192475, y: 0.9843211}
   m_Direction: 0
 --- !u!114 &10310572
@@ -2192,7 +2204,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 135738549}
@@ -3241,7 +3253,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 183782233}
@@ -12844,7 +12856,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 812224830}
@@ -16997,7 +17009,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 1094006606}
@@ -24977,7 +24989,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 1655360449}
@@ -26626,7 +26638,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 1764976592}
@@ -27624,7 +27636,7 @@ MonoBehaviour:
   windAngle: 45
   windMode: 0
   oneDirection: 0
-  windStrength: 2
+  windStrength: 20
   windDuration: 3
   calmDuration: 1
   windBoundary: {fileID: 1827912647}

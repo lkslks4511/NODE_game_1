@@ -42,6 +42,52 @@ public class PlayerMovement : MonoBehaviour
     private bool sliding;
 
     private Rigidbody2D rb;
+    [Header("Wind Settings")]
+    [SerializeField] private WindManager[] windManagers;
+    [SerializeField] private float groundWindMultiplier = 0.05f;
+    [SerializeField] private float airWindMultiplier = 5f;
+    [SerializeField] private float airWindGrowth = 2f;
+    [SerializeField] private float maxAirWindMultiplier = 15f;
+
+    private Collider2D playerCollider;
+    private float airTime;
+
+    private WindManager GetActiveWind()
+    {
+        if (windManagers == null || playerCollider == null)
+            return null;
+
+        foreach (WindManager wind in windManagers)
+        {
+            if (wind != null && wind.isActiveAndEnabled &&
+                wind.IsInsideBoundary(playerCollider))
+            {
+                return wind;
+            }
+        }
+
+        return null;
+    }
+
+    private void ApplyAirWind()
+    {
+        airTime += Time.fixedDeltaTime;
+
+        WindManager wind = GetActiveWind();
+        if (wind == null || wind.CurrentWindForce == 0f)
+            return;
+
+        float multiplier = Mathf.Min(
+            airWindMultiplier + airTime * airWindGrowth,
+            maxAirWindMultiplier
+        );
+
+        Vector2 force = wind.GetWindDirectionVector()
+                        * Mathf.Abs(wind.CurrentWindForce)
+                        * multiplier;
+
+        rb.AddForce(force, ForceMode2D.Force);
+    }
     [SerializeField, Range(0.05f, 1f)]
     private float underwaterGravityMultiplier = 0.5f;
 
@@ -104,6 +150,7 @@ public class PlayerMovement : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        playerCollider = GetComponent<Collider2D>();
         sprite = GetComponent<SpriteRenderer>();
     }
 
@@ -295,6 +342,7 @@ public class PlayerMovement : MonoBehaviour
     void FixedUpdate()
     {
         bool grounded = ReadSupport(out Vector2 slopeNormal);
+        if (grounded) airTime = 0f;
         if (!grounded && slopeNormal != Vector2.zero)
         {
             coasting = false;
@@ -358,6 +406,7 @@ public class PlayerMovement : MonoBehaviour
                 break;
 
             case PlayerState.Airborne:
+                ApplyAirWind();
                 if (!grounded && rb.linearVelocity.y <= 0f)
                 {
                     float gravityY = Physics2D.gravity.y * rb.gravityScale;
@@ -498,12 +547,15 @@ public class PlayerMovement : MonoBehaviour
     }
 
     void HandleMovement()
-    {
-        rb.linearVelocity = new Vector2(
-            moveInput * moveSpeed,
-            rb.linearVelocity.y
-        );
-    }
+{
+    WindManager wind = GetActiveWind();
+    float windX = wind == null ? 0f : wind.CurrentWindForce * groundWindMultiplier;
+
+    rb.linearVelocity = new Vector2(
+        moveInput * moveSpeed + windX,
+        rb.linearVelocity.y
+    );
+}
 
     void StopMovement()
     {
