@@ -7,6 +7,9 @@ public class PlayerMovement : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 4.5f;
 
+    [Tooltip("Maximum downward speed during free fall, in world units per second.")]
+    [SerializeField, Min(0.1f)] private float fallSpeed = 10f;
+
     [Header("Ground Check")]
     [SerializeField] private Transform groundCheck;
     [SerializeField] private LayerMask groundLayer;
@@ -269,6 +272,18 @@ public class PlayerMovement : MonoBehaviour
                 break;
 
             case PlayerState.Airborne:
+                if (!grounded && rb.linearVelocity.y <= 0f)
+                {
+                    float gravityY = Physics2D.gravity.y * rb.gravityScale;
+                    float nextY = rb.linearVelocity.y + gravityY * Time.fixedDeltaTime;
+                    if (gravityY < 0f && nextY < -fallSpeed)
+                    {
+                        Vector2 velocity = rb.linearVelocity;
+                        velocity.y = -fallSpeed;
+                        rb.linearVelocity = velocity;
+                        rb.AddForce(Vector2.up * (-gravityY * rb.mass));
+                    }
+                }
                 break;
         }
         previousStepX = rb.linearVelocity.x;
@@ -281,8 +296,10 @@ public class PlayerMovement : MonoBehaviour
         coasting = true;
         bool charging = currentState == PlayerState.Charging;
         float target = charging ? 0f : moveInput * moveSpeed;
-        float rate = charging ? supportIce.chargeDeceleration :
-            (moveInput == 0f ? supportIce.coastDeceleration : supportIce.steerAcceleration);
+        // Scale the platform settings so existing scenes receive the same tuning.
+        // While charging, direction keys aim the impulse; the body keeps coasting.
+        float rate = charging || moveInput == 0f ? supportIce.coastDeceleration * 1.25f :
+            supportIce.steerAcceleration * 0.75f;
         iceSpeed = Mathf.MoveTowards(iceSpeed, target, rate * Time.fixedDeltaTime);
         foreach (ContactPoint2D contact in contacts)
         {
@@ -412,7 +429,10 @@ public class PlayerMovement : MonoBehaviour
 
     void ExecuteJump()
     {
-        rb.linearVelocity = Vector2.zero;
+        float carryX = 0f;
+        if (supportIce && isGrounded)
+            carryX = coasting ? iceSpeed : previousStepX;
+        rb.linearVelocity = new Vector2(carryX, 0f);
 
         float angleRad = jumpAngle * Mathf.Deg2Rad;
 
